@@ -1,6 +1,12 @@
+# ---
+# schema: .sigmaos-component JSON schema (see https://example.com/sigmaos-component-spec)
+# ---
+
 [component]
 name = "sigmaos-system-profile"
+kind = "system"
 version = "0.1.0"
+format = "source"
 description = "Declarative whole-system profile composing all component configs"
 license = "GPL-3.0-or-later"
 
