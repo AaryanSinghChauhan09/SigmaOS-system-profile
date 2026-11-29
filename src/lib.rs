@@ -363,4 +363,40 @@ config = "/tmp/shell.toml"
         assert!(p.validate().unwrap().is_empty());
         assert_eq!(p.enabled_components(), vec!["initramfs", "shell"]);
     }
+
+    #[test]
+    fn save_and_load_roundtrip() {
+        let dir = std::env::temp_dir().join("sigmaos-profile-roundtrip");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("profile.toml");
+        let p = SystemProfile::default_desktop();
+        p.save(&path).unwrap();
+        let loaded = SystemProfile::load(&path).unwrap();
+        assert_eq!(loaded.name, p.name);
+        assert_eq!(loaded.components.len(), p.components.len());
+    }
+
+    #[test]
+    fn load_missing_file_fails() {
+        let path = std::env::temp_dir().join("nonexistent-profile.toml");
+        assert!(SystemProfile::load(&path).is_err());
+    }
+
+    #[test]
+    fn load_invalid_toml_fails() {
+        let dir = std::env::temp_dir().join("sigmaos-profile-invalid");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("bad.toml");
+        std::fs::write(&path, "not [valid toml\n").unwrap();
+        assert!(SystemProfile::load(&path).is_err());
+    }
+
+    #[test]
+    fn to_json_serializes_resolved_system() {
+        let p = SystemProfile::default_desktop();
+        let resolved = p.resolve().unwrap();
+        let json = to_json(&resolved).unwrap();
+        assert!(json.contains("sigmaos-desktop"));
+        assert!(json.contains("components"));
+    }
 }
