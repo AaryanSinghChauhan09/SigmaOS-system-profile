@@ -399,4 +399,231 @@ config = "/tmp/shell.toml"
         assert!(json.contains("sigmaos-desktop"));
         assert!(json.contains("components"));
     }
+
+    #[test]
+    fn validate_empty_name_fails() {
+        let mut p = SystemProfile::default_desktop();
+        p.name = "".into();
+        assert!(matches!(p.validate(), Err(ProfileError::Invalid(_))));
+        p.name = "   ".into();
+        assert!(matches!(p.validate(), Err(ProfileError::Invalid(_))));
+    }
+
+    #[test]
+    fn validate_enabled_no_config_warns() {
+        let mut p = SystemProfile::default_desktop();
+        // Add component with no config path
+        p.components.insert(
+            "noconfig".to_string(),
+            ComponentEntry {
+                enabled: true,
+                config: None,
+                options: BTreeMap::new(),
+            },
+        );
+        let warnings = p.validate().unwrap();
+        assert!(warnings.iter().any(|w| w.contains("noconfig")));
+        assert!(warnings.iter().any(|w| w.contains("no config path")));
+    }
+
+    #[test]
+    fn validate_disabled_with_config_warns() {
+        let mut p = SystemProfile::default_desktop();
+        // Add disabled component with config path
+        p.components.insert(
+            "disabled".to_string(),
+            ComponentEntry {
+                enabled: false,
+                config: Some(PathBuf::from("/tmp/config.toml")),
+                options: BTreeMap::new(),
+            },
+        );
+        let warnings = p.validate().unwrap();
+        assert!(warnings.iter().any(|w| w.contains("disabled")));
+        assert!(warnings.iter().any(|w| w.contains("disabled but has config")));
+    }
+
+    #[test]
+    fn resolve_disabled_component_no_config_read() {
+        let dir = std::env::temp_dir().join("sigmaos-profile-disabled");
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.toml");
+        std::fs::write(&cfg, "key = \"value\"\n").unwrap();
+        let p = SystemProfile {
+            name: "test".into(),
+            version: "0.1.0".into(),
+            globals: BTreeMap::new(),
+            components: BTreeMap::from([(
+                "disabled".to_string(),
+                ComponentEntry {
+                    enabled: false,
+                    config: Some(cfg),
+                    options: BTreeMap::new(),
+                },
+            )]),
+        };
+        let r = p.resolve().unwrap();
+        // Disabled component should not read config
+        assert!(r.components[0].config.is_none());
+        assert!(!r.components[0].enabled);
+    }
+
+    #[test]
+    fn resolve_enabled_missing_config_file() {
+        let p = SystemProfile {
+            name: "test".into(),
+            version: "0.1.0".into(),
+            globals: BTreeMap::new(),
+            components: BTreeMap::from([(
+                "missing".to_string(),
+                ComponentEntry {
+                    enabled: true,
+                    config: Some(PathBuf::from("/nonexistent/config.toml")),
+                    options: BTreeMap::new(),
+                },
+            )]),
+        };
+        let r = p.resolve().unwrap();
+        // Missing config file should result in None config
+        assert!(r.components[0].config.is_none());
+        assert!(r.components[0].enabled);
+    }
+
+    #[test]
+    fn doctor_detects_missing_config() {
+        let p = SystemProfile {
+            name: "test".into(),
+            version: "0.1.0".into(),
+            globals: BTreeMap::new(),
+            components: BTreeMap::from([(
+                "missing".to_string(),
+                ComponentEntry {
+                    enabled: true,
+                    config: Some(PathBuf::from("/nonexistent/config.toml")),
+                    options: BTreeMap::new(),
+                },
+            )]),
+        };
+        let problems = p.doctor();
+        assert_eq!(problems.len(), 1);
+        assert!(problems[0].contains("cannot read"));
+    }
+
+    #[test]
+    fn doctor_detects_invalid_toml() {
+        let dir = std::env::temp_dir().join("sigmaos-profile-bad-toml");
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("bad.toml");
+        std::fs::write(&cfg, "not [valid toml\n").unwrap();
+        let p = SystemProfile {
+            name: "test".into(),
+            version: "0.1.0".into(),
+            globals: BTreeMap::new(),
+            components: BTreeMap::from([(
+                "bad".to_string(),
+                ComponentEntry {
+                    enabled: true,
+                    config: Some(cfg),
+                    options: BTreeMap::new(),
+                },
+            )]),
+        };
+        let problems = p.doctor();
+        assert_eq!(problems.len(), 1);
+        assert!(problems[0].contains("not valid TOML"));
+    }
+
+    #[test]
+    fn doctor_ignores_disabled_components() {
+        let p = SystemProfile {
+            name: "test".into(),
+            version: "0.1.0".into(),
+            globals: BTreeMap::new(),
+            components: BTreeMap::from([(
+                "disabled".to_string(),
+                ComponentEntry {
+                    enabled: false,
+                    config: Some(PathBuf::from("/nonexistent/config.toml")),
+                    options: BTreeMap::new(),
+                },
+            )]),
+        };
+        let problems = p.doctor();
+        assert!(problems.is_empty());
+    }
+
+    #[test]
+    fn globals_preserved_in_resolve() {
+        let p = SystemProfile {
+            name: "test".into(),
+            version: "0.1.0".into(),
+            globals: BTreeMap::from([(
+                "locale".to_string(),
+                toml::Value::String("en_US.UTF-8".into()),
+            )]),
+            components: BTreeMap::new(),
+        };
+        let r = p.resolve().unwrap();
+        assert_eq!(r.globals.len(), 1);
+        assert_eq!(r.globals["locale"], toml::Value::String("en_US.UTF-8".into()));
+    }
+
+    #[test]
+    fn component_options_preserved() {
+        let p = SystemProfile {
+            name: "test".into(),
+            version: "0.1.0".into(),
+            globals: BTreeMap::new(),
+            components: BTreeMap::from([(
+                "comp".to_string(),
+                ComponentEntry {
+                    enabled: true,
+                    config: None,
+                    options: BTreeMap::from([(
+                        "debug".to_string(),
+                        toml::Value::Boolean(true),
+                    )]),
+                },
+            )]),
+        };
+        let r = p.resolve().unwrap();
+        assert_eq!(r.components[0].options.len(), 1);
+        assert_eq!(r.components[0].options["debug"], toml::Value::Boolean(true));
+    }
+
+    #[test]
+    fn multiple_components_sorted() {
+        let mut p = SystemProfile::default_desktop();
+        // Add components in non-alphabetical order
+        p.components.insert(
+            "zebra".to_string(),
+            ComponentEntry {
+                enabled: true,
+                config: None,
+                options: BTreeMap::new(),
+            },
+        );
+        p.components.insert(
+            "alpha".to_string(),
+            ComponentEntry {
+                enabled: true,
+                config: None,
+                options: BTreeMap::new(),
+            },
+        );
+        let enabled = p.enabled_components();
+        // Should be sorted alphabetically
+        assert!(enabled.windows(2).all(|w| w[0] <= w[1]));
+    }
+
+    #[test]
+    fn default_version_used_when_missing() {
+        // Create profile without version field
+        let toml_str = r#"
+name = "test"
+[components]
+"#;
+        let p: SystemProfile = toml::from_str(toml_str).unwrap();
+        assert_eq!(p.version, "0.1.0");
+    }
 }
