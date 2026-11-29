@@ -1,5 +1,5 @@
 # ---
-# schema: .sigmaos-component JSON schema (see https://example.com/sigmaos-component-spec)
+# schema: .sigmaos-component JSON schema
 # ---
 
 [component]
@@ -7,10 +7,22 @@ name = "sigmaos-system-profile"
 kind = "system"
 version = "0.1.0"
 format = "source"
-description = "Declarative whole-system profile composing all component configs"
+id = "sigmaos-system-profile"
 license = "GPL-3.0-or-later"
+description = "Declarative whole-system profile composing all component configs"
 
-[dependencies]
-sigmaos-config-system = "0.1"
-sigmaos-shell-config = "0.1"
-sigmaos-update-system = "0.1"
+[component.metadata]
+category = "sigmaos"
+branch = "main"
+docs = "github-wiki"
+
+[contract]
+provides = ["system_profile", "component_resolver"]
+depends_on = ["sigmaos-config-system", "sigmaos-shell-config", "sigmaos-update-system"]
+
+[maturity]
+status = "Stable"
+test_evidence = "6 unit tests covering profile resolution and validation"
+next_milestone = "Integration with installer component selection"
+
+# ---
