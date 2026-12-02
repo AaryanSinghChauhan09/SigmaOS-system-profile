@@ -59,6 +59,15 @@ pub struct SystemProfile {
     /// Component name -> entry.
     #[serde(default)]
     pub components: BTreeMap<String, ComponentEntry>,
+    /// Component name -> ordered list of fallback component names.
+    ///
+    /// When an enabled component fails `doctor` (missing/unparseable
+    /// config), the first fallback whose own config is healthy is used
+    /// instead. This implements the stable-fallback stack principle:
+    /// e.g. `kernel` may fall back to `kernel-debian`, then
+    /// `kernel-ubuntu`, then `kernel-mint`.
+    #[serde(default)]
+    pub fallbacks: BTreeMap<String, Vec<String>>,
 }
 
 fn default_version() -> String {
@@ -193,6 +202,100 @@ impl SystemProfile {
             .collect()
     }
 
+    /// Ordered fallback chain for a component (empty when none declared).
+    pub fn fallback_chain(&self, component: &str) -> &[String] {
+        self.fallbacks
+            .get(component)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+
+    /// Pick the first fallback component whose declared config is
+    /// readable and valid TOML. Returns `None` when no fallback is
+    /// healthy or the component has no declared fallbacks.
+    pub fn healthy_fallback(&self, component: &str) -> Option<String> {
+        for candidate in self.fallback_chain(component) {
+            let Some(entry) = self.components.get(candidate) else {
+                continue;
+            };
+            if !entry.enabled {
+                continue;
+            }
+            let healthy = match &entry.config {
+                None => true,
+                Some(path) => std::fs::read_to_string(path)
+                    .ok()
+                    .and_then(|t| toml::from_str::<toml::Value>(&t).ok())
+                    .is_some(),
+            };
+            if healthy {
+                return Some(candidate.clone());
+            }
+        }
+        None
+    }
+
+    /// Resolve the profile, substituting unhealthy enabled components
+    /// with their first healthy fallback. The returned system keeps the
+    /// original component name but carries `fallback_from` metadata in
+    /// options so callers can see the substitution.
+    pub fn resolve_with_fallbacks(&self) -> Result<ResolvedSystem, ProfileError> {
+        let problems: std::collections::BTreeSet<String> = self
+            .doctor()
+            .iter()
+            .filter_map(|line| line.split(':').next().map(str::to_string))
+            .collect();
+        let mut components = Vec::new();
+        for (name, entry) in &self.components {
+            let unhealthy = entry.enabled && problems.contains(name);
+            let (resolved_name, resolved_entry) =
+                if unhealthy {
+                    match self.healthy_fallback(name) {
+                        Some(fb) => {
+                            let fb_entry = self.components.get(&fb).cloned().unwrap_or_else(|| {
+                                ComponentEntry {
+                                    enabled: true,
+                                    config: None,
+                                    options: BTreeMap::new(),
+                                }
+                            });
+                            (fb, fb_entry)
+                        }
+                        None => (name.clone(), entry.clone()),
+                    }
+                } else {
+                    (name.clone(), entry.clone())
+                };
+            let config = match &resolved_entry.config {
+                Some(p) if resolved_entry.enabled && p.exists() => {
+                    let text = std::fs::read_to_string(p)?;
+                    Some(toml::from_str::<toml::Value>(&text)?)
+                }
+                _ => None,
+            };
+            let mut options = resolved_entry.options.clone();
+            if unhealthy && resolved_name != *name {
+                options.insert(
+                    "fallback_from".to_string(),
+                    toml::Value::String(name.clone()),
+                );
+            }
+            components.push(ResolvedComponent {
+                name: resolved_name,
+                enabled: resolved_entry.enabled,
+                config_path: resolved_entry.config.clone(),
+                config,
+                options,
+            });
+        }
+        Ok(ResolvedSystem {
+            name: self.name.clone(),
+            version: self.version.clone(),
+            globals: self.globals.clone(),
+            components,
+        })
+    }
+
     /// Default desktop profile used by `sigmaos-system-profile --init`.
     pub fn default_desktop() -> Self {
         let config_dir = directories::ProjectDirs::from("org", "sigmaos", "sigmaos")
@@ -217,6 +320,7 @@ impl SystemProfile {
                     entry(config_dir.join("initramfs.toml")),
                 ),
             ]),
+            fallbacks: BTreeMap::new(),
         }
     }
 }
@@ -265,6 +369,7 @@ config = "/tmp/shell.toml"
                     options: BTreeMap::new(),
                 },
             )]),
+            fallbacks: BTreeMap::new(),
         };
         let w = p.validate().unwrap();
         assert_eq!(w.len(), 1);
@@ -316,6 +421,7 @@ config = "/tmp/shell.toml"
                     },
                 ),
             ]),
+            fallbacks: BTreeMap::new(),
         };
         let problems = p.doctor();
         assert_eq!(problems.len(), 2);
@@ -341,6 +447,7 @@ config = "/tmp/shell.toml"
                     options: BTreeMap::new(),
                 },
             )]),
+            fallbacks: BTreeMap::new(),
         };
         let r = p.resolve().unwrap();
         assert!(r.components[0].config.is_some());
@@ -440,7 +547,9 @@ config = "/tmp/shell.toml"
         );
         let warnings = p.validate().unwrap();
         assert!(warnings.iter().any(|w| w.contains("disabled")));
-        assert!(warnings.iter().any(|w| w.contains("disabled but has config")));
+        assert!(warnings
+            .iter()
+            .any(|w| w.contains("disabled but has config")));
     }
 
     #[test]
@@ -461,6 +570,7 @@ config = "/tmp/shell.toml"
                     options: BTreeMap::new(),
                 },
             )]),
+            fallbacks: BTreeMap::new(),
         };
         let r = p.resolve().unwrap();
         // Disabled component should not read config
@@ -482,6 +592,7 @@ config = "/tmp/shell.toml"
                     options: BTreeMap::new(),
                 },
             )]),
+            fallbacks: BTreeMap::new(),
         };
         let r = p.resolve().unwrap();
         // Missing config file should result in None config
@@ -503,6 +614,7 @@ config = "/tmp/shell.toml"
                     options: BTreeMap::new(),
                 },
             )]),
+            fallbacks: BTreeMap::new(),
         };
         let problems = p.doctor();
         assert_eq!(problems.len(), 1);
@@ -527,6 +639,7 @@ config = "/tmp/shell.toml"
                     options: BTreeMap::new(),
                 },
             )]),
+            fallbacks: BTreeMap::new(),
         };
         let problems = p.doctor();
         assert_eq!(problems.len(), 1);
@@ -547,6 +660,7 @@ config = "/tmp/shell.toml"
                     options: BTreeMap::new(),
                 },
             )]),
+            fallbacks: BTreeMap::new(),
         };
         let problems = p.doctor();
         assert!(problems.is_empty());
@@ -562,10 +676,14 @@ config = "/tmp/shell.toml"
                 toml::Value::String("en_US.UTF-8".into()),
             )]),
             components: BTreeMap::new(),
+            fallbacks: BTreeMap::new(),
         };
         let r = p.resolve().unwrap();
         assert_eq!(r.globals.len(), 1);
-        assert_eq!(r.globals["locale"], toml::Value::String("en_US.UTF-8".into()));
+        assert_eq!(
+            r.globals["locale"],
+            toml::Value::String("en_US.UTF-8".into())
+        );
     }
 
     #[test]
@@ -579,12 +697,10 @@ config = "/tmp/shell.toml"
                 ComponentEntry {
                     enabled: true,
                     config: None,
-                    options: BTreeMap::from([(
-                        "debug".to_string(),
-                        toml::Value::Boolean(true),
-                    )]),
+                    options: BTreeMap::from([("debug".to_string(), toml::Value::Boolean(true))]),
                 },
             )]),
+            fallbacks: BTreeMap::new(),
         };
         let r = p.resolve().unwrap();
         assert_eq!(r.components[0].options.len(), 1);
@@ -625,5 +741,189 @@ name = "test"
 "#;
         let p: SystemProfile = toml::from_str(toml_str).unwrap();
         assert_eq!(p.version, "0.1.0");
+    }
+
+    #[test]
+    fn fallback_chain_returns_declared_order() {
+        // Arrange
+        let mut p = SystemProfile::default_desktop();
+        p.fallbacks.insert(
+            "kernel".to_string(),
+            vec!["kernel-debian".to_string(), "kernel-ubuntu".to_string()],
+        );
+        // Act
+        let chain = p.fallback_chain("kernel");
+        // Assert
+        assert_eq!(chain, &["kernel-debian", "kernel-ubuntu"]);
+        assert!(p.fallback_chain("nonexistent").is_empty());
+    }
+
+    #[test]
+    fn healthy_fallback_skips_missing_and_disabled() {
+        // Arrange
+        let dir = std::env::temp_dir().join("sigmaos-fallback-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let good = dir.join("good.toml");
+        std::fs::write(&good, "key = 1\n").unwrap();
+        let mut p = SystemProfile {
+            name: "t".into(),
+            version: "0.1.0".into(),
+            globals: BTreeMap::new(),
+            components: BTreeMap::from([
+                (
+                    "primary".to_string(),
+                    ComponentEntry {
+                        enabled: true,
+                        config: Some(dir.join("missing.toml")),
+                        options: BTreeMap::new(),
+                    },
+                ),
+                (
+                    "fb-bad".to_string(),
+                    ComponentEntry {
+                        enabled: true,
+                        config: Some(dir.join("missing2.toml")),
+                        options: BTreeMap::new(),
+                    },
+                ),
+                (
+                    "fb-off".to_string(),
+                    ComponentEntry {
+                        enabled: false,
+                        config: Some(good.clone()),
+                        options: BTreeMap::new(),
+                    },
+                ),
+                (
+                    "fb-good".to_string(),
+                    ComponentEntry {
+                        enabled: true,
+                        config: Some(good),
+                        options: BTreeMap::new(),
+                    },
+                ),
+            ]),
+            fallbacks: BTreeMap::from([(
+                "primary".to_string(),
+                vec![
+                    "fb-bad".to_string(),
+                    "fb-off".to_string(),
+                    "fb-good".to_string(),
+                ],
+            )]),
+        };
+        // Act
+        let chosen = p.healthy_fallback("primary");
+        // Assert
+        assert_eq!(chosen.as_deref(), Some("fb-good"));
+        // Disabled/undeclared candidates never chosen
+        assert_ne!(chosen.as_deref(), Some("fb-off"));
+        p.fallbacks.clear();
+        assert!(p.healthy_fallback("primary").is_none());
+    }
+
+    #[test]
+    fn resolve_with_fallbacks_substitutes_unhealthy_component() {
+        // Arrange
+        let dir = std::env::temp_dir().join("sigmaos-fallback-resolve");
+        std::fs::create_dir_all(&dir).unwrap();
+        let good = dir.join("good.toml");
+        std::fs::write(&good, "key = \"stable\"\n").unwrap();
+        let p = SystemProfile {
+            name: "t".into(),
+            version: "0.1.0".into(),
+            globals: BTreeMap::new(),
+            components: BTreeMap::from([
+                (
+                    "kernel".to_string(),
+                    ComponentEntry {
+                        enabled: true,
+                        config: Some(dir.join("missing.toml")),
+                        options: BTreeMap::new(),
+                    },
+                ),
+                (
+                    "kernel-debian".to_string(),
+                    ComponentEntry {
+                        enabled: true,
+                        config: Some(good),
+                        options: BTreeMap::new(),
+                    },
+                ),
+            ]),
+            fallbacks: BTreeMap::from([("kernel".to_string(), vec!["kernel-debian".to_string()])]),
+        };
+        // Act
+        let resolved = p.resolve_with_fallbacks().unwrap();
+        // Assert: kernel resolves to kernel-debian with fallback_from marker
+        let kernel = resolved
+            .components
+            .iter()
+            .find(|c| c.name == "kernel-debian")
+            .expect("fallback component present");
+        assert_eq!(
+            kernel.options.get("fallback_from"),
+            Some(&toml::Value::String("kernel".into()))
+        );
+        assert!(kernel.config.is_some());
+    }
+
+    #[test]
+    fn resolve_with_fallbacks_keeps_healthy_primary() {
+        // Arrange
+        let dir = std::env::temp_dir().join("sigmaos-fallback-healthy");
+        std::fs::create_dir_all(&dir).unwrap();
+        let good = dir.join("good.toml");
+        std::fs::write(&good, "key = 1\n").unwrap();
+        let p = SystemProfile {
+            name: "t".into(),
+            version: "0.1.0".into(),
+            globals: BTreeMap::new(),
+            components: BTreeMap::from([
+                (
+                    "kernel".to_string(),
+                    ComponentEntry {
+                        enabled: true,
+                        config: Some(good.clone()),
+                        options: BTreeMap::new(),
+                    },
+                ),
+                (
+                    "kernel-debian".to_string(),
+                    ComponentEntry {
+                        enabled: true,
+                        config: Some(good),
+                        options: BTreeMap::new(),
+                    },
+                ),
+            ]),
+            fallbacks: BTreeMap::from([("kernel".to_string(), vec!["kernel-debian".to_string()])]),
+        };
+        // Act
+        let resolved = p.resolve_with_fallbacks().unwrap();
+        // Assert: primary stays; no fallback_from marker on it
+        let kernel = resolved
+            .components
+            .iter()
+            .find(|c| c.name == "kernel")
+            .unwrap();
+        assert!(!kernel.options.contains_key("fallback_from"));
+        assert!(kernel.config.is_some());
+    }
+
+    #[test]
+    fn fallbacks_field_parses_from_toml() {
+        // Arrange & Act
+        let text = r#"
+name = "t"
+[fallbacks]
+kernel = ["kernel-debian", "kernel-mint"]
+[components.kernel]
+enabled = true
+"#;
+        let p: SystemProfile = toml::from_str(text).unwrap();
+        // Assert
+        assert_eq!(p.fallback_chain("kernel").len(), 2);
+        assert_eq!(p.fallback_chain("kernel")[0], "kernel-debian");
     }
 }
