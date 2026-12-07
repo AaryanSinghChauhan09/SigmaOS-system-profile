@@ -329,7 +329,13 @@ impl SystemProfile {
 pub fn default_profile_path() -> PathBuf {
     directories::ProjectDirs::from("org", "sigmaos", "sigmaos")
         .map(|d| d.config_dir().join("system.toml"))
-        .unwrap_or_else(|| PathBuf::from("~/.config/sigmaos/system.toml"))
+        .unwrap_or_else(|| {
+            std::env::var_os("XDG_CONFIG_HOME")
+                .map(PathBuf::from)
+                .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+                .unwrap_or_else(|| PathBuf::from("/tmp/.config"))
+                .join("sigmaos/system.toml")
+        })
 }
 
 /// Write the resolved system view as JSON.
