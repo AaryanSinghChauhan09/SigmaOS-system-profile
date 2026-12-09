@@ -8,10 +8,10 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-system-profile
 - **Description:** Declarative whole-system profile composing all component configs
-- **Implementation:** Rust crate — 2 source file(s), ~1055 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~1174 LOC
 - **Language:** rust · **Maturity:** Stable
 - **Tests:** no `tests/` dir · **CI workflows:** 1
-- **Last commit:** docs: add AI-AGENT-STATUS.md (generated working/connection status + agent rules) (6 minutes ago)
+- **Last commit:** Add system-profile integration probe (binary/pkg-config/desktop detection) (4 hours ago)
 - **Working tree:** clean
 
 ## Connection status
