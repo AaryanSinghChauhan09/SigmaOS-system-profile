@@ -8,10 +8,10 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-system-profile
 - **Description:** Declarative whole-system profile composing all component configs
-- **Implementation:** Rust crate — 2 source file(s), ~1174 LOC
-- **Language:** rust · **Maturity:** Stable
+- **Implementation:** Rust crate — 2 source file(s), ~1238 LOC
+- **Language:** rust · **Maturity:** Alpha
 - **Tests:** no `tests/` dir · **CI workflows:** 1
-- **Last commit:** Add system-profile integration probe (binary/pkg-config/desktop detection) (2026-12-09)
+- **Last commit:** fix(system-profile): expand home paths and save profiles atomically (2026-12-14)
 - **Working tree:** clean
 
 ## Connection status
