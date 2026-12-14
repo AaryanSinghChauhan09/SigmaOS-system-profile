@@ -21,8 +21,8 @@ provides = ["system_profile", "component_resolver"]
 depends_on = ["sigmaos-config-system", "sigmaos-shell-config", "sigmaos-update-system"]
 
 [maturity]
-status = "Stable"
-test_evidence = "6 unit tests covering profile resolution and validation"
-next_milestone = "Integration with installer component selection"
+status = "Alpha"
+test_evidence = "Existing profile tests cover resolution and validation; home-path and atomic-save changes await CI validation"
+next_milestone = "Validate config path expansion and atomic profile replacement in CI, then integrate with installer component selection"
 
 # ---

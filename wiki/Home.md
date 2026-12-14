@@ -7,6 +7,8 @@ that composes every component's config into one system definition.
 
 - Load/validate/save `system.toml` profiles
 - Resolve enabled components and read their config files
+- Expand leading `~/` config paths using the current user's home directory
+- Save profiles through an exclusive temporary file and atomic rename
 - JSON output of the effective system view
 - `--list` enabled components, `--validate` warnings
 - `--init` writes a default `sigmaos-desktop` profile

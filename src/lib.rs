@@ -10,7 +10,14 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+#[cfg(unix)]
+use std::fs::File;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Errors produced by this component.
 #[derive(Debug, thiserror::Error)]
@@ -39,6 +46,24 @@ pub struct ComponentEntry {
     /// Free-form component options merged over its defaults.
     #[serde(default)]
     pub options: BTreeMap<String, toml::Value>,
+}
+
+/// Expand a leading `~/` using the current user's home directory.
+/// Other path syntax is left untouched; profile values are never shell-expanded.
+fn expand_config_path(path: &Path) -> PathBuf {
+    let Some(raw) = path.to_str() else {
+        return path.to_path_buf();
+    };
+    if raw == "~" || raw.starts_with("~/") {
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .or_else(|| directories::BaseDirs::new().map(|dirs| dirs.home_dir().to_path_buf()));
+        if let Some(home) = home {
+            let remainder = raw.strip_prefix("~").unwrap_or_default();
+            return home.join(remainder.trim_start_matches('/'));
+        }
+    }
+    path.to_path_buf()
 }
 
 fn default_true() -> bool {
@@ -100,13 +125,50 @@ impl SystemProfile {
         Ok(toml::from_str(&text)?)
     }
 
-    /// Save the profile to a TOML file atomically.
+    /// Save the profile with an exclusive same-directory temporary file and
+    /// atomic rename. On Unix, the new profile file is private.
     pub fn save(&self, path: &Path) -> Result<(), ProfileError> {
         let text =
             toml::to_string_pretty(self).map_err(|e| ProfileError::Invalid(e.to_string()))?;
-        let tmp = path.with_extension("toml.tmp");
-        std::fs::write(&tmp, text)?;
-        std::fs::rename(&tmp, path)?;
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let file_name = path
+            .file_name()
+            .ok_or_else(|| ProfileError::Invalid("profile path has no file name".into()))?;
+        let (tmp, mut file) = loop {
+            let sequence = TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed);
+            let mut tmp_name = file_name.to_os_string();
+            tmp_name.push(format!(".{}.{}.tmp", std::process::id(), sequence));
+            let tmp = parent.join(tmp_name);
+            let mut options = OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
+            match options.open(&tmp) {
+                Ok(file) => break (tmp, file),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error.into()),
+            }
+        };
+
+        let result = (|| {
+            file.write_all(text.as_bytes())?;
+            file.sync_all()?;
+            drop(file);
+            fs::rename(&tmp, path)?;
+            #[cfg(unix)]
+            File::open(parent)?.sync_all()?;
+            Ok::<(), std::io::Error>(())
+        })();
+        if result.is_err() {
+            let _ = fs::remove_file(&tmp);
+        }
+        result?;
         Ok(())
     }
 
@@ -116,8 +178,9 @@ impl SystemProfile {
         let mut components = Vec::new();
         for (name, entry) in &self.components {
             let config = match &entry.config {
-                Some(p) if entry.enabled && p.exists() => {
-                    let text = std::fs::read_to_string(p)?;
+                Some(p) if entry.enabled && expand_config_path(p).exists() => {
+                    let path = expand_config_path(p);
+                    let text = std::fs::read_to_string(&path)?;
                     Some(toml::from_str::<toml::Value>(&text)?)
                 }
                 _ => None,
@@ -125,7 +188,7 @@ impl SystemProfile {
             components.push(ResolvedComponent {
                 name: name.clone(),
                 enabled: entry.enabled,
-                config_path: entry.config.clone(),
+                config_path: entry.config.as_deref().map(expand_config_path),
                 config,
                 options: entry.options.clone(),
             });
@@ -166,11 +229,11 @@ impl SystemProfile {
             if !entry.enabled {
                 continue;
             }
-            let Some(path) = &entry.config else {
+            let Some(path) = entry.config.as_deref().map(expand_config_path) else {
                 problems.push(format!("{name}: enabled but no config path"));
                 continue;
             };
-            match std::fs::read_to_string(path) {
+            match std::fs::read_to_string(&path) {
                 Err(e) => problems.push(format!("{name}: cannot read {}: {e}", path.display())),
                 Ok(text) => {
                     if let Err(e) = toml::from_str::<toml::Value>(&text) {
@@ -223,7 +286,7 @@ impl SystemProfile {
             }
             let healthy = match &entry.config {
                 None => true,
-                Some(path) => std::fs::read_to_string(path)
+                Some(path) => std::fs::read_to_string(expand_config_path(path))
                     .ok()
                     .and_then(|t| toml::from_str::<toml::Value>(&t).ok())
                     .is_some(),
@@ -267,8 +330,9 @@ impl SystemProfile {
                     (name.clone(), entry.clone())
                 };
             let config = match &resolved_entry.config {
-                Some(p) if resolved_entry.enabled && p.exists() => {
-                    let text = std::fs::read_to_string(p)?;
+                Some(p) if resolved_entry.enabled && expand_config_path(p).exists() => {
+                    let path = expand_config_path(p);
+                    let text = std::fs::read_to_string(&path)?;
                     Some(toml::from_str::<toml::Value>(&text)?)
                 }
                 _ => None,
@@ -283,7 +347,7 @@ impl SystemProfile {
             components.push(ResolvedComponent {
                 name: resolved_name,
                 enabled: resolved_entry.enabled,
-                config_path: resolved_entry.config.clone(),
+                config_path: resolved_entry.config.as_deref().map(expand_config_path),
                 config,
                 options,
             });

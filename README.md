@@ -30,6 +30,11 @@ config = "~/.config/sigmaos/shell.toml"
 position = "top"
 ```
 
+Leading `~/` config paths resolve against the current user's home directory.
+The profile loader does not perform shell or environment-variable expansion.
+Profile saves use a unique same-directory temporary file and atomic rename;
+on Unix, the resulting profile is mode `0600`.
+
 ## Interconnectivity
 
 - `sigmaos-config-system` — base config primitives
