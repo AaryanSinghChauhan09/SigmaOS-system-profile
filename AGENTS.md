@@ -19,3 +19,7 @@ cargo fmt --check
 - Follow SOLID, DRY, KISS, YAGNI; fail-fast errors; secure defaults.
 - Component manifest: `COMPONENT.toml`. Interconnect: `tools-sigmaos.sh`.
 - No hardcoded paths outside `~/.config/sigmaos/` and `~/.local/state/sigmaos/`.
+
+## Repository Skill
+
+- Read `.agents/skills/sigmaos-system-profile-maintenance/SKILL.md` before changing code, tests, manifests, or documentation.
