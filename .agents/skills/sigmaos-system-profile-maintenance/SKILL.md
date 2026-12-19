@@ -1,6 +1,6 @@
 ---
 name: sigmaos-system-profile-maintenance
-description: Maintain SigmaOS-system-profile (sigmaos): Declarative whole-system profile composing all component configs
+description: "Maintain SigmaOS-system-profile (sigmaos): Declarative whole-system profile composing all component configs"
 ---
 
 # SigmaOS-system-profile Maintenance & Parity Skill
