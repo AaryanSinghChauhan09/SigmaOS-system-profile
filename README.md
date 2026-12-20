@@ -1,9 +1,8 @@
 # SigmaOS System Profile
 
-Declarative whole-system profile composing all component configs.
-
-Declarative whole-system configuration — a SigmaOS config system `system.toml`
-that composes every component's config into one system definition.
+Declarative whole-system configuration — a SigmaOS config system
+`system.toml` that composes every component's config into one system
+definition.
 
 ## Usage
 
