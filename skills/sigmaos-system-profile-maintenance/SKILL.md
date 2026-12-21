@@ -19,18 +19,18 @@ Use this skill whenever modifying `SigmaOS-system-profile` code, tests, manifest
 | **Category** | system |
 | **Language** | unknown |
 | **License** | GPL-3.0-or-later |
-| **Tier** | Not recorded |
+| **Tier** | Not declared in COMPONENT.toml |
 | **Provides** | "system_profile", "component_resolver" |
 | **Depends on** | "sigmaos-config-system", "sigmaos-shell-config", "sigmaos-update-system" |
 
 ## 2. Current Status
 
-- **Working State:** Not recorded
-- **Maturity:** Not recorded
-- **Test Evidence:** Not recorded
-- **Next Milestone:** Not recorded
-- **CI Workflows:** Not recorded
-- **Git State:** Not recorded
+- **Working State:** Implemented — see STATUS.md
+- **Maturity:** Stable
+- **Test Evidence:** 6 unit tests covering profile resolution and validation
+- **Next Milestone:** Integration with installer component selection
+- **CI Workflows:** rust-validation.yml
+- **Git State:** `main` @ 7360246; clean, pushed
 
 ## 3. Rules & Guidelines
 

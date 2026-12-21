@@ -11,8 +11,8 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Implementation:** Rust — 2 source file(s), ~1238 LOC + 1 shell script(s), ~79 LOC
 - **Language:** rust · **Maturity:** Alpha
 - **Tests:** no `tests/` dir · **CI workflows:** 1
-- **Last commit:** docs(skill): fill maintenance status fields from STATUS.md (2026-12-21)
-- **Working tree:** clean
+- **Last commit:** docs(status): add generated What's-next block (maturity + milestone) (2026-12-21)
+- **Working tree:** 1 uncommitted change(s)
 
 ## Connection status
 
@@ -22,6 +22,15 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Interconnect:** `tools-sigmaos.sh` present
 - **Provides:** system_profile, component_resolver
 - **Depends on:** sigmaos-config-system, sigmaos-shell-config, sigmaos-update-system
+
+## What's next
+
+- **Declared maturity:** `Alpha`
+- **Next milestone:** Validate config path expansion and atomic profile replacement in CI, then integrate with installer component selection
+- **Test evidence:** Existing profile tests cover resolution and validation; home-path and atomic-save changes await CI validation
+- Declared next milestone: Validate config path expansion and atomic profile replacement in CI, then integrate with installer component selection
+- Harden edge cases, extend differential tests against the reference behavior, and wire the component into the ISO image / dependent suites.
+- Agent entry points: `AGENTS.md` (rules), `STATUS.md` (current state + fleet connections), `COMPONENT.toml` (contract), `wiki/` (full docs).
 
 ## AI agent rules for future development
 
