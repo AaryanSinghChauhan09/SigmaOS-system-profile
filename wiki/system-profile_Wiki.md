@@ -8,7 +8,7 @@ SigmaOS-system-profile is a SigmaOS component. **Kind:** system · **Category:**
 
 **Provides:** `system_profile`, `component_resolver`
 
-**Depends on:** `sigmaos-config-system` `sigmaos-shell-config` `sigmaos-update-system`
+**Depends on:** `SigmaOS-config-system` `SigmaOS-update-system`
 
 **License:** GPL-3.0-or-later · **Maturity:** Alpha
 
