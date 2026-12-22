@@ -6,7 +6,7 @@ Declarative whole-system profile composing all component configs
 
 SigmaOS-system-profile is a SigmaOS component. **Kind:** system · **Category:** sigmaos
 
-**Provides:** `system_profile` `component_resolver`
+**Provides:** `system_profile`, `component_resolver`
 
 **Depends on:** `sigmaos-config-system` `sigmaos-shell-config` `sigmaos-update-system`
 
