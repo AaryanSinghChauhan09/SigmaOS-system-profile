@@ -21,7 +21,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Registry:** declared in COMPONENTS.toml
 - **Interconnect:** `tools-sigmaos.sh` present
 - **Provides:** system_profile, component_resolver
-- **Depends on:** sigmaos-config-system, sigmaos-shell-config, sigmaos-update-system
+- **Depends on:** SigmaOS-config-system, SigmaOS-update-system
 
 ## What's next
 
