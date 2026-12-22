@@ -18,8 +18,7 @@ docs = "github-wiki"
 
 [contract]
 provides = ["system_profile", "component_resolver"]
-depends_on = ["sigmaos-config-system", "sigmaos-shell-config", "sigmaos-update-system"]
-
+depends_on = ["SigmaOS-config-system", "SigmaOS-update-system"]
 [maturity]
 status = "Alpha"
 test_evidence = "Existing profile tests cover resolution and validation; home-path and atomic-save changes await CI validation"
