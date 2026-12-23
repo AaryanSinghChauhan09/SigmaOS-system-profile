@@ -21,7 +21,7 @@ Use this skill whenever modifying `SigmaOS-system-profile` code, tests, manifest
 | **License** | GPL-3.0-or-later |
 | **Tier** | Not declared in COMPONENT.toml |
 | **Provides** | "system_profile", "component_resolver" |
-| **Depends on** | "sigmaos-config-system", "sigmaos-shell-config", "sigmaos-update-system" |
+| **Depends on** | "SigmaOS-config-system", "SigmaOS-update-system" |
 
 ## 2. Current Status
 
