@@ -57,3 +57,7 @@ Related SigmaOS **general** repositories:
 - [SigmaOS-firefox](https://github.com/AaryanSinghChauhan09/SigmaOS-firefox) — Browser component for SigmaOS
 - [SigmaOS-build-system](https://github.com/AaryanSinghChauhan09/SigmaOS-build-system) — reproducible package build orchestration (sigma-build: sigpkg/deb/rpm/tarball) — SigmaOS package build system — build orchestration and packaging pipeline
 - [SigmaOS-config-system](https://github.com/AaryanSinghChauhan09/SigmaOS-config-system) — SigmaOS declarative configuration system
+
+## Depends on
+
+- [SigmaOS-update-system](https://github.com/AaryanSinghChauhan09/SigmaOS-update-system) — SigmaOS rolling release update system — channel/pocket-based update manager
