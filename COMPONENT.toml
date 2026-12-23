@@ -3,7 +3,7 @@
 # ---
 
 [component]
-name = "sigmaos-system-profile"
+name = "SigmaOS-system-profile"
 kind = "system"
 version = "0.1.0"
 format = "source"
