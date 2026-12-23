@@ -42,6 +42,12 @@ on Unix, the resulting profile is mode `0600`.
 - `sigmaos-shell-config` — one of the composed components
 - `sigmaos-update-system` — profile versioning aligns with rolling releases
 
+## What's next
+
+- Declared next milestone: Validate config path expansion and atomic profile replacement in CI, then integrate with installer component selection
+- Harden edge cases, extend differential tests against the reference behavior, and wire the component into the ISO image / dependent suites.
+- Agent entry points: `AGENTS.md` (rules), `STATUS.md` (current state + fleet connections), `COMPONENT.toml` (contract), `wiki/` (full docs).
+
 ## See Also
 
 Related SigmaOS **general** repositories:
