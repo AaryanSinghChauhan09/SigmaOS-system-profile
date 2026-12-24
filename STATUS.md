@@ -69,9 +69,9 @@ Architectural and reliability patterns inspired by mature open-source components
 
 ## What's next
 
-- **Declared maturity:** `Alpha`
+- **Declared maturity:** `Beta`
 - **Next milestone:** Validate config path expansion and atomic profile replacement in CI, then integrate with installer component selection
-- **Test evidence:** Existing profile tests cover resolution and validation; home-path and atomic-save changes await CI validation
+- **Test evidence:** cargo test: 27 tests cover profile load/save/resolve/validate/fallbacks/doctor; rust-validation CI green (run 51389214321); clippy/fmt clean
 - Declared next milestone: Validate config path expansion and atomic profile replacement in CI, then integrate with installer component selection
 - Harden edge cases, extend differential tests against the reference behavior, and wire the component into the ISO image / dependent suites.
 - Agent entry points: `AGENTS.md` (rules), `STATUS.md` (current state + fleet connections), `COMPONENT.toml` (contract), `wiki/` (full docs).
