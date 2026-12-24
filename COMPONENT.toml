@@ -21,8 +21,8 @@ docs = "github-wiki"
 provides = ["system_profile", "component_resolver"]
 depends_on = ["SigmaOS-config-system", "SigmaOS-update-system"]
 [maturity]
-status = "Alpha"
-test_evidence = "Existing profile tests cover resolution and validation; home-path and atomic-save changes await CI validation"
+status = "Beta"
+test_evidence = "cargo test: 27 tests cover profile load/save/resolve/validate/fallbacks/doctor; rust-validation CI green (run 51389214321); clippy/fmt clean"
 next_milestone = "Validate config path expansion and atomic profile replacement in CI, then integrate with installer component selection"
 
 # ---
