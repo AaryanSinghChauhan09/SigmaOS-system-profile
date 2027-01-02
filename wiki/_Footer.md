@@ -1,0 +1,1 @@
+**SigmaOS-system-profile** · [Repository](https://github.com/AaryanSinghChauhan09/SigmaOS-system-profile) · [Issues](https://github.com/AaryanSinghChauhan09/SigmaOS-system-profile/issues) · [SigmaOS Wiki](https://github.com/AaryanSinghChauhan09/SigmaOS/wiki)
