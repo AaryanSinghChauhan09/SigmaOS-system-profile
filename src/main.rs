@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 //! CLI for sigmaos-system-profile.
 
 use clap::Parser;
